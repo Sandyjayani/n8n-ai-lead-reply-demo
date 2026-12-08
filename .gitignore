@@ -1,0 +1,13 @@
+# local runtime and secrets, never commit
+runtime/
+run/
+.local/
+.n8n/
+n8n-data/
+node_modules/
+*.log
+*.pid
+.env
+.env.*
+# generated at run time by the mock services
+mock-server/data/

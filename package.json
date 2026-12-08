@@ -1,0 +1,19 @@
+{
+  "name": "n8n-ai-lead-reply-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Demo n8n workflow that sends an instant AI reply to new dental leads. The CRM, Claude, QUO, Airtable and SendGrid calls are local mocks.",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "./start.sh",
+    "demo": "./run-demo.sh",
+    "stop": "./stop.sh",
+    "screenshots": "node screenshots.js",
+    "build-workflow": "node build-workflow.js"
+  },
+  "dependencies": {
+    "n8n": "2.50.8"
+  }
+}

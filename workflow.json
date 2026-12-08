@@ -1,0 +1,945 @@
+{
+  "name": "Workflow 1 - Instant AI reply to new leads (demo)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Instant AI reply to every new lead (workflow 1 of 4)\n**What it does:** when your CRM reports a new contact, this workflow looks up the full record, asks Claude to write a short personal text message, sends it by SMS and records everything. The goal is a reply within 60 seconds.\n\n**Safe by design:** the same contact never receives two first messages. If the AI gives an unusable answer, it tries once more and then sends a safe template instead. If anything else fails, the owner is alerted by email so no lead is left waiting.\n\n**Demo note:** the CRM, Claude (when no key is set), QUO, Airtable and SendGrid are all clearly labelled \"mocked\" and run on this computer. No real messages are sent. The README explains how to connect the real services, which means changing a URL and a header on each of those nodes.",
+        "height": 300,
+        "width": 2600,
+        "color": 7
+      },
+      "id": "n41-36ca3768",
+      "name": "Note: Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Intake and duplicate guard\nThe CRM calls this webhook when a new contact is created. The workflow answers straight away so the CRM is never kept waiting.\n\n\"Load Settings\" holds the business name, phone number and addresses in one place. The guard then checks the contact id. If we have seen it before, the event is logged as skipped and the workflow stops, so nobody receives two first messages.",
+        "height": 620,
+        "width": 900,
+        "color": 4
+      },
+      "id": "n42-3570ce71",
+      "name": "Note: 1 Intake",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. CRM lookup\nThe webhook only carries an id, so we fetch the full record from the CRM. The next step keeps just the fields the AI needs: first name, service, source and notes. The phone number and internal CRM details stay out of the AI request.",
+        "height": 620,
+        "width": 480,
+        "color": 5
+      },
+      "id": "n43-3b480e71",
+      "name": "Note: 2 CRM",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. AI personalisation with a safety net\nClaude receives a fixed system prompt and the trimmed record, and must answer in JSON: the message, a lead quality of hot, warm or cold, and a suggested next step. Every field is checked.\n\nIf no ANTHROPIC_API_KEY is set, the demo uses the labelled AI Mock, which returns the same JSON shape. If the reply is not valid, the workflow retries once. If the second reply is also unusable, a polite template message is sent and the log records that a person should review the lead.",
+        "height": 840,
+        "width": 1750,
+        "color": 6
+      },
+      "id": "n44-946c1d34",
+      "name": "Note: 3 AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Delivery and logging\nThe message is sent through QUO (mocked here). Then one row is written to Airtable (mocked here) with the contact, the message, which AI path was used, the lead quality and the elapsed time. Workflow 2 can read this history when the lead replies.",
+        "height": 620,
+        "width": 1050,
+        "color": 3
+      },
+      "id": "n45-04ad1757",
+      "name": "Note: 4 Delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3140,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Error alert\nA failure in the id check, the CRM lookup, the SMS send or the log lands here. The duplicate claim is released so a CRM retry can run again, an alert email is sent to the owner (SendGrid, mocked) and the failure is logged. In production you would also set this as the workflow's error workflow to catch unexpected crashes.",
+        "height": 380,
+        "width": 1100,
+        "color": 2
+      },
+      "id": "n46-6349a9e7",
+      "name": "Note: 5 Errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-contact",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "n01-e03a4c2a",
+      "name": "New Contact Webhook (from CRM)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "6f1d2c3a-5b7e-4a90-8c11-2d3e4f5a6b7c"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n02-e961c27e",
+              "name": "contact_id",
+              "value": "={{ $json.body.contact_id }}",
+              "type": "string"
+            },
+            {
+              "id": "n03-4fc3c08d",
+              "name": "source_event",
+              "value": "={{ $json.body.event || \"contact.created\" }}",
+              "type": "string"
+            },
+            {
+              "id": "n04-583683fd",
+              "name": "mock_base_url",
+              "value": "http://127.0.0.1:4010",
+              "type": "string"
+            },
+            {
+              "id": "n05-f114e7cd",
+              "name": "business_name",
+              "value": "Bright Smile Dental",
+              "type": "string"
+            },
+            {
+              "id": "n06-a364f614",
+              "name": "sms_from_number",
+              "value": "+15555550100",
+              "type": "string"
+            },
+            {
+              "id": "n07-8aa8bdb1",
+              "name": "alert_to_email",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "n08-8da89348",
+              "name": "alert_from_email",
+              "value": "alerts@example.com",
+              "type": "string"
+            },
+            {
+              "id": "n09-76a8e0e3",
+              "name": "claude_model",
+              "value": "claude-sonnet-4-5",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "n10-e0991e37",
+      "name": "Load Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Stops bad payloads and makes sure the same contact never gets two first messages.\nconst id = String($json.contact_id || '').trim();\nif (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {\n  throw new Error('Webhook payload has a missing or invalid contact_id');\n}\nconst guard = $getWorkflowStaticData('global');\nguard.claimed = guard.claimed || {};\nconst isDuplicate = Boolean(guard.claimed[id]);\nif (!isDuplicate) guard.claimed[id] = new Date().toISOString(); // claim before doing any work\nreturn [{ json: { ...$json, contact_id: id, is_duplicate: isDuplicate, received_at: Date.now(), received_at_iso: new Date().toISOString() } }];"
+      },
+      "id": "n11-c0c4b6ad",
+      "name": "Validate Payload and Duplicate Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "n12-22099c04",
+              "leftValue": "={{ $json.is_duplicate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n13-c07c7e45",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load Settings').first().json.mock_base_url }}/mock/airtable/v0/appDEMO/Messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { logged_at: new Date().toISOString(), contact_id: $json.contact_id, status: 'duplicate_skipped', detail: 'This contact already received a first message. No second SMS was sent.' } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "n14-41738f46",
+      "name": "Log Duplicate Skipped (Airtable, mocked)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load Settings').first().json.mock_base_url }}/crm/contacts/{{ $json.contact_id }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "n15-e5de9cc9",
+      "name": "Fetch Contact from CRM (mocked)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only the fields the AI needs. The phone number and CRM internals never leave this workflow.\nconst ctx = $('Validate Payload and Duplicate Guard').first().json;\nconst c = $json;\nreturn [{ json: {\n  ...ctx,\n  phone: c.phone,\n  contact: { first_name: c.first_name, service_interest: c.service_interest, source: c.source, notes: c.notes },\n  full_name: [c.first_name, c.last_name].filter(Boolean).join(' '),\n} }];"
+      },
+      "id": "n16-3f011b37",
+      "name": "Trim Record for AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the Claude Messages API request. attempt is 1 on the first pass and 2 on the single retry.\nconst attempt = $json.attempt || 1;\nconst system = [\n  'You write the first text message to a new enquiry for ' + $json.business_name + ', a friendly local dental practice.',\n  'Rules: warm, formal and human. Under 300 characters. Use the first name once. Do not give prices or medical advice. No emoji. No dashes used as punctuation.',\n  'Offer to book an appointment and ask one simple question.',\n  'Reply with JSON only, no extra text, in exactly this shape:',\n  '{\"sms_text\": string, \"lead_quality\": \"hot\" | \"warm\" | \"cold\", \"next_step\": string}',\n].join('\\n');\nconst body = {\n  model: $json.claude_model,\n  max_tokens: 400,\n  temperature: 0.3,\n  system,\n  metadata: { user_id: $json.contact_id },\n  messages: [{ role: 'user', content: JSON.stringify($json.contact) }],\n};\nreturn [{ json: { ...$json, attempt, request_body: body, use_real_claude: Boolean($env.ANTHROPIC_API_KEY) } }];"
+      },
+      "id": "n17-3a0599c1",
+      "name": "Prepare AI Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "n18-25850441",
+              "leftValue": "={{ $json.use_real_claude }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n19-fe8497c2",
+      "name": "Claude API Key Set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.ANTHROPIC_API_KEY }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "n20-ebf02261",
+      "name": "Claude API (Anthropic Messages)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        -120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load Settings').first().json.mock_base_url }}/mock/anthropic/v1/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "n21-20db6a6b",
+      "name": "AI Mock (no API key set, same JSON shape)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads the model reply, parses the JSON and checks every field. Never throws: a bad reply becomes ai_ok = false.\nconst ctx = $('Prepare AI Request').first().json;\nconst r = $json;\nlet ok = false, error = '', out = {};\ntry {\n  if (r.error) throw new Error(typeof r.error === 'string' ? r.error : (r.error.message || 'AI request failed'));\n  const text = (r.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();\n  const cleaned = text.replace(/^```(?:json)?\\s*/i, '').replace(/```$/, '').trim();\n  const p = JSON.parse(cleaned);\n  if (typeof p.sms_text !== 'string' || p.sms_text.length < 10 || p.sms_text.length > 320) throw new Error('sms_text missing or wrong length');\n  if (!['hot', 'warm', 'cold'].includes(p.lead_quality)) throw new Error('lead_quality must be hot, warm or cold');\n  if (typeof p.next_step !== 'string' || !p.next_step.trim()) throw new Error('next_step missing');\n  out = { sms_text: p.sms_text.trim(), lead_quality: p.lead_quality, next_step: p.next_step.trim() };\n  ok = true;\n} catch (e) {\n  error = e.message;\n}\nconst { request_body, ...rest } = ctx;\nreturn [{ json: { ...rest, ...out, ai_ok: ok, ai_error: error, attempts_used: ctx.attempt, attempt: ctx.attempt + 1, ai_source: ctx.use_real_claude ? 'claude' : 'mock-claude' } }];"
+      },
+      "id": "n22-cf402c08",
+      "name": "Parse and Validate AI JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "n23-323587bb",
+              "leftValue": "={{ $json.ai_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n24-650cd330",
+      "name": "AI Output Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n25-20a496ef",
+              "name": "final_note",
+              "value": "AI message accepted",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "n26-3ae65afe",
+      "name": "Use AI Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2680,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "n27-eb53d1e2",
+              "leftValue": "={{ $json.attempts_used }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n28-32398bc7",
+      "name": "Retry Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n29-cd585828",
+              "name": "sms_text",
+              "value": "=Hi {{ $json.contact.first_name }}, thank you for getting in touch with {{ $json.business_name }}. We have received your enquiry and a member of our team will contact you shortly to arrange a time. Reply STOP to opt out.",
+              "type": "string"
+            },
+            {
+              "id": "n30-93b83ad9",
+              "name": "lead_quality",
+              "value": "unknown",
+              "type": "string"
+            },
+            {
+              "id": "n31-82d35bb8",
+              "name": "next_step",
+              "value": "Review by hand: the AI reply was not usable, so the safe template was sent",
+              "type": "string"
+            },
+            {
+              "id": "n32-9e393f1e",
+              "name": "ai_source",
+              "value": "fallback-template",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "n33-638e30fe",
+      "name": "Use Fallback Template",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2920,
+        340
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "n34-7540b311",
+      "name": "Final SMS Ready",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load Settings').first().json.mock_base_url }}/mock/quo/v1/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: $json.sms_from_number, to: [$json.phone], content: $json.sms_text }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "n35-d717e383",
+      "name": "Send SMS (QUO, mocked)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3440,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collects everything worth remembering, including how long the lead waited.\nconst m = $('Final SMS Ready').first().json;\nconst sent = $json;\nreturn [{ json: { fields: {\n  logged_at: new Date().toISOString(), contact_id: m.contact_id, name: m.full_name, phone: m.phone, status: 'sent',\n  ai_source: m.ai_source, ai_attempts: m.attempts_used || 0, lead_quality: m.lead_quality, next_step: m.next_step,\n  sms_text: m.sms_text, elapsed_ms: Date.now() - m.received_at,\n  detail: 'SMS ' + ((sent.data && sent.data.id) || 'queued') + (m.ai_source === 'fallback-template' ? ' (fallback template: ' + (m.ai_error || 'AI unavailable') + ')' : ''),\n} } }];"
+      },
+      "id": "n36-4d4137de",
+      "name": "Build Log Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load Settings').first().json.mock_base_url }}/mock/airtable/v0/appDEMO/Messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: $json.fields }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "n37-47673bba",
+      "name": "Log to Airtable (mocked)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3920,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Any failure above lands here. We release the duplicate claim so a CRM retry can succeed, then write the alert.\nconst cfg = $('Load Settings').first().json;\nconst e = $json.error;\nlet message = typeof e === 'string' ? e : (e && (e.message || e.description)) || JSON.stringify($json).slice(0, 300);\nif (/^404/.test(message)) message = 'The CRM has no contact with this id (HTTP 404).';\nmessage = message.slice(0, 300);\nconst id = cfg.contact_id || 'unknown';\nconst guard = $getWorkflowStaticData('global');\nif (guard.claimed && guard.claimed[id]) delete guard.claimed[id];\nreturn [{ json: { contact_id: id, message, business_name: cfg.business_name, alert_to_email: cfg.alert_to_email, alert_from_email: cfg.alert_from_email, mock_base_url: cfg.mock_base_url,\n  subject: 'Lead reply workflow failed for contact ' + id,\n  text: 'The automatic first reply could not be completed for contact ' + id + '.\\n\\nReason: ' + message + '\\n\\nPlease follow up with this lead by hand. The duplicate guard has been released, so a retry from the CRM will run again.' } }];"
+      },
+      "id": "n38-96692338",
+      "name": "Prepare Alert and Release Claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.mock_base_url }}/mock/sendgrid/v3/mail/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ personalizations: [{ to: [{ email: $json.alert_to_email }] }], from: { email: $json.alert_from_email }, subject: $json.subject, content: [{ type: 'text/plain', value: $json.text }] }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "n39-b9b794d1",
+      "name": "Alert Email (SendGrid, mocked)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Prepare Alert and Release Claim').first().json.mock_base_url }}/mock/airtable/v0/appDEMO/Messages",
+        "options": {
+          "timeout": 15000
+        },
+        "jsonBody": "={{ JSON.stringify({ fields: { logged_at: new Date().toISOString(), contact_id: $('Prepare Alert and Release Claim').first().json.contact_id, status: 'failed', detail: $('Prepare Alert and Release Claim').first().json.message } }) }}",
+        "sendBody": true,
+        "specifyBody": "json"
+      },
+      "id": "n40-3b3c5629",
+      "name": "Log Failure (Airtable, mocked)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2760,
+        640
+      ]
+    }
+  ],
+  "connections": {
+    "New Contact Webhook (from CRM)": {
+      "main": [
+        [
+          {
+            "node": "Load Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Settings": {
+      "main": [
+        [
+          {
+            "node": "Validate Payload and Duplicate Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Payload and Duplicate Guard": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Alert and Release Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Log Duplicate Skipped (Airtable, mocked)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Contact from CRM (mocked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Contact from CRM (mocked)": {
+      "main": [
+        [
+          {
+            "node": "Trim Record for AI",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Alert and Release Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trim Record for AI": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Request": {
+      "main": [
+        [
+          {
+            "node": "Claude API Key Set?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude API Key Set?": {
+      "main": [
+        [
+          {
+            "node": "Claude API (Anthropic Messages)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Mock (no API key set, same JSON shape)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude API (Anthropic Messages)": {
+      "main": [
+        [
+          {
+            "node": "Parse and Validate AI JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Mock (no API key set, same JSON shape)": {
+      "main": [
+        [
+          {
+            "node": "Parse and Validate AI JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse and Validate AI JSON": {
+      "main": [
+        [
+          {
+            "node": "AI Output Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Output Valid?": {
+      "main": [
+        [
+          {
+            "node": "Use AI Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Available?": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Use Fallback Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use AI Message": {
+      "main": [
+        [
+          {
+            "node": "Final SMS Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Fallback Template": {
+      "main": [
+        [
+          {
+            "node": "Final SMS Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final SMS Ready": {
+      "main": [
+        [
+          {
+            "node": "Send SMS (QUO, mocked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SMS (QUO, mocked)": {
+      "main": [
+        [
+          {
+            "node": "Build Log Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Alert and Release Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Log Record": {
+      "main": [
+        [
+          {
+            "node": "Log to Airtable (mocked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Airtable (mocked)": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Prepare Alert and Release Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Alert and Release Claim": {
+      "main": [
+        [
+          {
+            "node": "Alert Email (SendGrid, mocked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Email (SendGrid, mocked)": {
+      "main": [
+        [
+          {
+            "node": "Log Failure (Airtable, mocked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
